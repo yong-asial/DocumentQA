@@ -1,0 +1,24 @@
+# Python virtual environment
+.venv/
+venv/
+
+# Cached embeddings — rebuilt from the documents folder on demand
+.index/
+
+# The user's own knowledge base
+documents/*
+!documents/.gitkeep
+
+# Byte-compiled files
+__pycache__/
+*.py[cod]
+
+# macOS
+.DS_Store
+
+# Test scratch
+tests/shots/
+tests/scratch/
+
+# Blog draft (lives in the blog repo, not here)
+BLOG.md

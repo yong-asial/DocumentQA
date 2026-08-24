@@ -1,0 +1,48 @@
+PROJECT MERIDIAN — TECHNICAL SPECIFICATION v2.1
+Last revised: 2025-03-14
+Owner: Platform Team
+
+1. PURPOSE
+
+Meridian replaces the legacy Atlas scheduler. It assigns background jobs to
+worker pools with predictable latency under bursty load.
+
+2. TARGETS
+
+- p50 dispatch latency: under 40 ms
+- p99 dispatch latency: under 250 ms
+- Sustained throughput: 12,000 jobs per second per region
+- Availability: 99.95% measured monthly
+
+3. ARCHITECTURE
+
+Three components:
+
+- Ingress: accepts jobs over gRPC, validates them, writes to the queue.
+- Dispatcher: leases jobs to workers. Stateless; scales horizontally.
+- Registry: tracks worker health. Backed by etcd with a 5 second lease TTL.
+
+A job that is leased but not acknowledged within 30 seconds is returned to the
+queue and retried. After four failed attempts a job moves to the dead letter
+queue and an alert fires.
+
+4. STORAGE
+
+The queue is PostgreSQL 16 with one partition per day. Partitions older than
+14 days are dropped by a nightly job at 03:00 UTC.
+
+We evaluated Redis Streams and rejected it: the durability guarantees were not
+strong enough for billing jobs, which must survive a full region restart.
+
+5. ROLLOUT
+
+Phase 1 (April 2025): shadow mode, Meridian receives a copy of production
+traffic and its decisions are logged but not executed.
+Phase 2 (June 2025): 10% of non-billing jobs.
+Phase 3 (September 2025): all jobs, Atlas decommissioned.
+
+6. OPEN QUESTIONS
+
+- Cross-region failover is not designed yet. Current plan is manual promotion.
+- The 30 second acknowledgement window may be too short for video transcode
+  jobs, which routinely run longer. Tracked as MER-412.
